@@ -156,10 +156,10 @@
           <div class="table-wrap">
             <table id="adminReportTable">
               <thead>
-                <tr><th>Hari</th><th>Tanggal</th><th>Zona</th><th>Nama</th><th>Kontrak</th><th>Jam Masuk</th><th>Jam Pulang</th><th>Total Jam</th></tr>
+                <tr><th>Hari</th><th>Tanggal</th><th>Zona</th><th>Nama</th><th>Kontrak</th><th>Jam Masuk</th><th>Lat Masuk</th><th>Long Masuk</th><th>Jam Pulang</th><th>Lat Pulang</th><th>Long Pulang</th><th>Total Jam</th></tr>
               </thead>
               <tbody id="adminReportBody">
-                <tr class="empty-row"><td colspan="8">Pilih rentang tanggal lalu klik "Tampilkan".</td></tr>
+                <tr class="empty-row"><td colspan="12">Pilih rentang tanggal lalu klik "Tampilkan".</td></tr>
               </tbody>
             </table>
           </div>
@@ -870,6 +870,11 @@ function formatDurationJam(ms) {
   return `${h}j ${m}m`;
 }
 
+function formatCoordinate(value) {
+  const coord = Number(value);
+  return Number.isFinite(coord) ? coord.toFixed(6) : '-';
+}
+
 async function loadAdminReport() {
   const statusEl = document.getElementById('adminReportStatus');
   const body = document.getElementById('adminReportBody');
@@ -877,7 +882,7 @@ async function loadAdminReport() {
   const { startDate, endDate } = ensureAdminReportDateRange();
 
   if (startDate > endDate) {
-    body.innerHTML = `<tr class="empty-row"><td colspan="8">Range tanggal tidak valid. Tanggal awal harus sebelum atau sama dengan tanggal akhir.</td></tr>`;
+    body.innerHTML = `<tr class="empty-row"><td colspan="12">Range tanggal tidak valid. Tanggal awal harus sebelum atau sama dengan tanggal akhir.</td></tr>`;
     statusEl.textContent = '';
     pagination.classList.add('hidden');
     lastAdminReportRows = [];
@@ -885,7 +890,7 @@ async function loadAdminReport() {
   }
 
   statusEl.textContent = 'Memuat data...';
-  body.innerHTML = `<tr class="empty-row"><td colspan="8">Memuat…</td></tr>`;
+  body.innerHTML = `<tr class="empty-row"><td colspan="12">Memuat…</td></tr>`;
   pagination.classList.add('hidden');
 
   try {
@@ -909,7 +914,7 @@ async function loadAdminReport() {
     const presensiSnap = await getDocs(q);
 
     if (presensiSnap.empty) {
-      body.innerHTML = `<tr class="empty-row"><td colspan="8">Belum ada data presensi pada range tanggal tersebut.</td></tr>`;
+      body.innerHTML = `<tr class="empty-row"><td colspan="12">Belum ada data presensi pada range tanggal tersebut.</td></tr>`;
       statusEl.textContent = '';
       lastAdminReportRows = [];
       pagination.classList.add('hidden');
@@ -929,14 +934,18 @@ async function loadAdminReport() {
       return {
         hari, tanggal, zona: timezoneLabel(tz), nama: pegawai.nama, kontrak: pegawai.kontrak,
         jamMasuk: inT ? fmtTime(inT, tz) : '-',
+        latMasuk: formatCoordinate(r.checkInLat),
+        longMasuk: formatCoordinate(r.checkInLng),
         jamPulang: outT ? fmtTime(outT, tz) : '-',
+        latPulang: formatCoordinate(r.checkOutLat),
+        longPulang: formatCoordinate(r.checkOutLng),
         totalJam
       };
     }).filter(row => row.tanggal >= startDate && row.tanggal <= endDate)
       .sort((a, b) => b.tanggal.localeCompare(a.tanggal) || a.nama.localeCompare(b.nama));
 
     if (!rows.length) {
-      body.innerHTML = `<tr class="empty-row"><td colspan="8">Belum ada data presensi pada range tanggal tersebut.</td></tr>`;
+      body.innerHTML = `<tr class="empty-row"><td colspan="12">Belum ada data presensi pada range tanggal tersebut.</td></tr>`;
       statusEl.textContent = '';
       lastAdminReportRows = [];
       pagination.classList.add('hidden');
@@ -950,13 +959,13 @@ async function loadAdminReport() {
     console.error('[loadAdminReport error]', e);
     const urlMatch = e.message.match(/https:\/\/[^\s)]+/);
     if (urlMatch) {
-      body.innerHTML = `<tr class="empty-row"><td colspan="8">
+      body.innerHTML = `<tr class="empty-row"><td colspan="12">
         Perlu index Firestore dulu.
         <a href="${urlMatch[0]}" target="_blank" rel="noopener" style="color:var(--teal);font-weight:600;">Klik untuk membuat index otomatis</a>,
         tunggu 1-2 menit lalu klik "Muat / Refresh" lagi.
       </td></tr>`;
     } else {
-      body.innerHTML = `<tr class="empty-row"><td colspan="8">Gagal memuat laporan: ${e.message}</td></tr>`;
+      body.innerHTML = `<tr class="empty-row"><td colspan="12">Gagal memuat laporan: ${e.message}</td></tr>`;
     }
     statusEl.textContent = '';
     pagination.classList.add('hidden');
@@ -977,7 +986,7 @@ function renderAdminReportPage() {
   adminReportCurrentPage = Math.min(Math.max(adminReportCurrentPage, 1), totalPages);
 
   if (!totalRows) {
-    body.innerHTML = `<tr class="empty-row"><td colspan="8">Belum ada data presensi pada range tanggal tersebut.</td></tr>`;
+    body.innerHTML = `<tr class="empty-row"><td colspan="12">Belum ada data presensi pada range tanggal tersebut.</td></tr>`;
     statusEl.textContent = '';
     pagination.classList.add('hidden');
     return;
@@ -993,7 +1002,11 @@ function renderAdminReportPage() {
     <td>${row.nama}</td>
     <td>${row.kontrak}</td>
     <td>${row.jamMasuk}</td>
+    <td class="mono">${row.latMasuk}</td>
+    <td class="mono">${row.longMasuk}</td>
     <td>${row.jamPulang}</td>
+    <td class="mono">${row.latPulang}</td>
+    <td class="mono">${row.longPulang}</td>
     <td>${row.totalJam}</td>
   </tr>`).join('');
 
@@ -1027,9 +1040,9 @@ function exportAdminReportCSV() {
     return;
   }
   const { startDate, endDate } = ensureAdminReportDateRange();
-  const header = 'Hari,Tanggal,Zona,Nama,Kontrak,Jam Masuk,Jam Pulang,Total Jam';
+  const header = 'Hari,Tanggal,Zona,Nama,Kontrak,Jam Masuk,Lat Masuk,Long Masuk,Jam Pulang,Lat Pulang,Long Pulang,Total Jam';
   const lines = exportRows.map(r =>
-    [r.hari, r.tanggal, r.zona, r.nama, r.kontrak, r.jamMasuk, r.jamPulang, r.totalJam]
+    [r.hari, r.tanggal, r.zona, r.nama, r.kontrak, r.jamMasuk, r.latMasuk, r.longMasuk, r.jamPulang, r.latPulang, r.longPulang, r.totalJam]
       .map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')
   );
   const csv = [header, ...lines].join('\n');
@@ -1060,11 +1073,15 @@ function exportAdminReportExcel() {
     'Nama': r.nama,
     'Kontrak': r.kontrak,
     'Jam Masuk': r.jamMasuk,
+    'Lat Masuk': r.latMasuk,
+    'Long Masuk': r.longMasuk,
     'Jam Pulang': r.jamPulang,
+    'Lat Pulang': r.latPulang,
+    'Long Pulang': r.longPulang,
     'Total Jam': r.totalJam
   }));
   const ws = XLSX.utils.json_to_sheet(data);
-  ws['!cols'] = [{ wch: 10 }, { wch: 12 }, { wch: 8 }, { wch: 26 }, { wch: 14 }, { wch: 10 }, { wch: 10 }, { wch: 10 }];
+  ws['!cols'] = [{ wch: 10 }, { wch: 12 }, { wch: 8 }, { wch: 26 }, { wch: 14 }, { wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 10 }];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Laporan Presensi');
   XLSX.writeFile(wb, `laporan-presensi-${startDate}-sd-${endDate}.xlsx`);
