@@ -38,7 +38,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .mono { font-family: 'JetBrains Mono', Consolas, monospace; }
 .hidden { display: none !important; }
 .wrap { width: 100%; max-width: 420px; margin: 0 auto; }
-.wrap.dash-wrap { max-width: 1180px; }
+.wrap.dash-wrap { max-width: none; }
 
 /* Login */
 .login-view { margin-top: max(48px, 10vh); }
